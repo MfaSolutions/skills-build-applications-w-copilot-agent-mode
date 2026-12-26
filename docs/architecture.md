@@ -30,20 +30,31 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Implement focused React route components in `frontend/src/components` and keep network access in `frontend/src/api/client.ts`. Render loading (`role="status"`), empty, and error (`role="alert"`) states with accessible text. Keep route layout and navigation in `App.tsx`.
+- Logic tier decision: Keep Express route definitions responsible for HTTP status and JSON response shape, and keep database operations and aggregation rules in `backend/src/services/octofitService.ts`. Convert invalid input and missing references into deliberate 4xx responses instead of allowing Mongoose cast or validation errors to become 500 responses.
+- Data tier decision: Add required Mongoose fields and defaults in `backend/src/models`, default team members to an empty array, and retain model references for users, teams, and activities. Use `backend/src/scripts/seed.ts` for repeatable representative records and preserve unrelated existing records.
+- Activity tracking approach: Validate `userId`, `teamId`, `type`, and `minutes`; verify both IDs are valid and refer to existing records; compute a positive `points` value and set `occurredAt` when creating the activity. Serialize references and list data with the submitted user/team IDs and stored activity fields.
+- Team management approach: Require `name` and `mascot`, default `members` to an empty array, validate submitted member IDs as needed, and return team data in a consistent `{ name, mascot, members }` shape for create and list operations.
+- Leaderboard approach: Aggregate activity `points` by team, sort descending by `totalPoints`, and add a 1-based `rank` to each team result. Return equal-ranked totals deterministically by team name only if needed, but preserve the contract's descending-points order.
+- Workout suggestions approach: Resolve the user by the decoded `:userEmail` path parameter. If no user exists, return a 404. Choose suggestions whose `focus` matches the user's `fitnessGoal` or recent activity pattern, and include a human-readable `reason` that explains the match.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`.
+  - Start here. Failures mean Mongoose schemas, required fields, defaults, reference links, or seed behavior do not satisfy the data contract.
+  - Implement the missing model validation and seed behavior, then rerun this command until all data-contract tests pass.
+- API command: `npm run test:api --prefix octofit-tracker/backend`.
+  - Run after the data contract passes. Failures mean activity/team HTTP behavior, leaderboard aggregation, or workout matching is incomplete.
+  - Implement one capability at a time: activities, teams, leaderboard, then workout suggestions. Use the API test output to verify exact status codes and response shapes.
+- Frontend command: `npm test --prefix octofit-tracker/frontend`.
+  - Run after the API contract passes. Failures mean route components are not fetching or rendering contract data, or are missing loading, empty, and accessible error states.
+  - Implement only the route/component behavior covered by the failing test, using the shared API client and relative `/api` paths.
+- Backend build command: `npm run build --prefix octofit-tracker/backend`.
+  - Run after backend tests pass to catch TypeScript errors without emitting files.
+- Frontend build command: `npm run build --prefix octofit-tracker/frontend`.
+  - Run after frontend tests pass to verify TypeScript and the Vite production bundle.
+- Combined verification:
+  - Run `npm test --prefix octofit-tracker/backend` and `npm test --prefix octofit-tracker/frontend` only after the focused test suites and builds pass.
+  - Do not commit, push, or open a pull request; leave those steps to the learner after all tiers pass.
